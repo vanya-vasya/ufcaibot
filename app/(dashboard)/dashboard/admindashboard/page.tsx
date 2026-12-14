@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { clampDiscountPercent, getPromoBreakdown } from "@/lib/promo";
 import { currencies, type Currency } from "@/constants/index";
 import {
   ACTIVITY_TOOLS,
@@ -223,11 +224,8 @@ const LabeledInput = ({ label, children }: LabeledInputProps) => (
   </label>
 );
 
-const parseDiscount = (value: string): number => {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return 0;
-  return Math.min(Math.max(parsed, 0), 100);
-};
+const parseDiscount = (value: string): number =>
+  clampDiscountPercent(Number(value));
 
 const getTotalPages = (count: number): number =>
   Math.max(1, Math.ceil(count / PAGE_SIZE));
@@ -822,6 +820,9 @@ const AdminDashboardPage = () => {
                     <th className={headerCellClassName}>Amount</th>
                     <th className={headerCellClassName}>Currency</th>
                     <th className={headerCellClassName}>Tokens</th>
+                    <th className={headerCellClassName}>Promocode</th>
+                    <th className={headerCellClassName}>Discount</th>
+                    <th className={headerCellClassName}>Paid</th>
                     <th className={headerCellClassName}>Status</th>
                     <th className={headerCellClassName}>Receipt</th>
                   </tr>
@@ -846,6 +847,18 @@ const AdminDashboardPage = () => {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-white/80">
                         {row.tokens}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm text-white/80">
+                        {row.promocode.trim() || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm text-white/80">
+                        {parseDiscount(row.discount)}%
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm text-white/80">
+                        {getPromoBreakdown(
+                          Number(row.amount) || 0,
+                          parseDiscount(row.discount),
+                        ).paidAmount.toFixed(2)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <span

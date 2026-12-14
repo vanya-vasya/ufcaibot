@@ -1,4 +1,5 @@
 import React from "react";
+import { getPromoBreakdown } from "@/lib/promo";
 import {
   Document,
   Page,
@@ -177,100 +178,111 @@ const DemoReceipt = ({
   currency: string;
   promocode?: string;
   discountPercent?: number;
-}) => (
-  <Document>
-    <Page size="A4" style={styles.page}>
-      <View>
-        <View style={styles.header}>
-          {/* eslint-disable-next-line jsx-a11y/alt-text */}
-          <Image src={company.logo} style={styles.headerImage} />
-        </View>
+}) => {
+  const { discountAmount, paidAmount } = getPromoBreakdown(
+    amount / 100,
+    discountPercent,
+  );
+  const hasPromo = Boolean(promocode) && discountPercent > 0;
+  const paidLabel = `${(hasPromo ? paidAmount : amount / 100).toFixed(2)} ${currency}`;
 
-        <View style={styles.titleSection}>
-          <Text style={styles.title}>Receipt from {company.name}</Text>
-          <Text style={styles.subtitle}>Receipt #{receiptId}</Text>
-        </View>
+  return (
+    <Document>
+      <Page size="A4" style={styles.page}>
+        <View>
+          <View style={styles.header}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text */}
+            <Image src={company.logo} style={styles.headerImage} />
+          </View>
 
-        <View style={styles.infoRow}>
-          <View>
-            <Text style={styles.label}>Client Email</Text>
-            <Text style={styles.value}>{email}</Text>
+          <View style={styles.titleSection}>
+            <Text style={styles.title}>Receipt from {company.name}</Text>
+            <Text style={styles.subtitle}>Receipt #{receiptId}</Text>
           </View>
-        </View>
 
-        <View style={styles.infoRow}>
-          <View style={styles.infoBlock}>
-            <Text style={styles.label}>Amount paid</Text>
-            <Text style={styles.value}>
-              {(amount / 100).toFixed(2)} {currency}
-            </Text>
-          </View>
-          <View style={styles.infoBlock}>
-            <Text style={styles.label}>Date paid</Text>
-            <Text style={styles.value}>{date}</Text>
-          </View>
-          <View style={styles.infoBlock}>
-            <Text style={styles.label}>Payment method</Text>
-            <Text style={styles.value}>Paid by Card</Text>
-          </View>
-        </View>
-
-        <Text style={styles.summaryTitle}>Summary</Text>
-
-        <View style={styles.block}>
-          <View style={styles.itemRowFirst}>
-            <Text style={styles.itemText}>{description}</Text>
-            <Text style={styles.itemText}>
-              {(amount / 100).toFixed(2)} {currency}
-            </Text>
-          </View>
-          {promocode && discountPercent > 0 && (
-            <View style={styles.itemRow}>
-              <Text style={styles.itemText}>Promo code {promocode} applied</Text>
-              <Text style={styles.itemText}>-{discountPercent}%</Text>
+          <View style={styles.infoRow}>
+            <View>
+              <Text style={styles.label}>Client Email</Text>
+              <Text style={styles.value}>{email}</Text>
             </View>
-          )}
-          <View style={styles.itemRow}>
-            <Text style={[styles.itemText, { fontWeight: "bold" }]}>
-              Amount paid
-            </Text>
-            <Text style={[styles.itemText, { fontWeight: "bold" }]}>
-              {(amount / 100).toFixed(2)} {currency}
-            </Text>
           </View>
+
+          <View style={styles.infoRow}>
+            <View style={styles.infoBlock}>
+              <Text style={styles.label}>Amount paid</Text>
+              <Text style={styles.value}>{paidLabel}</Text>
+            </View>
+            <View style={styles.infoBlock}>
+              <Text style={styles.label}>Date paid</Text>
+              <Text style={styles.value}>{date}</Text>
+            </View>
+            <View style={styles.infoBlock}>
+              <Text style={styles.label}>Payment method</Text>
+              <Text style={styles.value}>Paid by Card</Text>
+            </View>
+          </View>
+
+          <Text style={styles.summaryTitle}>Summary</Text>
+
+          <View style={styles.block}>
+            <View style={styles.itemRowFirst}>
+              <Text style={styles.itemText}>{description}</Text>
+              <Text style={styles.itemText}>
+                {(amount / 100).toFixed(2)} {currency}
+              </Text>
+            </View>
+            {hasPromo && (
+              <View style={styles.itemRow}>
+                <Text style={styles.itemText}>
+                  Promo code {promocode} applied (-{discountPercent}%)
+                </Text>
+                <Text style={styles.itemText}>
+                  -{discountAmount.toFixed(2)} {currency}
+                </Text>
+              </View>
+            )}
+            <View style={styles.itemRow}>
+              <Text style={[styles.itemText, { fontWeight: "bold" }]}>
+                Amount paid
+              </Text>
+              <Text style={[styles.itemText, { fontWeight: "bold" }]}>
+                {paidLabel}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.footer}>
+            If you have any questions contact us at{" "}
+            <Link style={styles.link} src={`mailto:${company.email}`}>
+              {company.email}
+            </Link>
+            .
+          </Text>
+
+          <Text style={styles.legal}>
+            You&apos;re receiving this email because you made a purchase at{" "}
+            {company.name}.
+          </Text>
         </View>
-
-        <Text style={styles.footer}>
-          If you have any questions contact us at{" "}
-          <Link style={styles.link} src={`mailto:${company.email}`}>
-            {company.email}
-          </Link>
-          .
+        <Text style={styles.companyInfo}>
+          <Text>
+            {company.name} | {company.company} | {company.companyNumber}
+            {"\n"}
+            {company.address}
+            {"\n"}
+            Website:{" "}
+            <Link style={styles.link} src={`https://${company.website}`}>
+              {company.website}
+            </Link>{" "}
+            | Email:{" "}
+            <Link style={styles.link} src={`mailto:${company.email}`}>
+              {company.email}
+            </Link>
+          </Text>
         </Text>
-
-        <Text style={styles.legal}>
-          You&apos;re receiving this email because you made a purchase at{" "}
-          {company.name}.
-        </Text>
-      </View>
-      <Text style={styles.companyInfo}>
-        <Text>
-          {company.name} | {company.company} | {company.companyNumber}
-          {"\n"}
-          {company.address}
-          {"\n"}
-          Website:{" "}
-          <Link style={styles.link} src={`https://${company.website}`}>
-            {company.website}
-          </Link>{" "}
-          | Email:{" "}
-          <Link style={styles.link} src={`mailto:${company.email}`}>
-            {company.email}
-          </Link>
-        </Text>
-      </Text>
-    </Page>
-  </Document>
-);
+      </Page>
+    </Document>
+  );
+};
 
 export default DemoReceipt;
