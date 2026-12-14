@@ -3,7 +3,7 @@ import {
   getPromoBreakdown,
   splitPromoDescription,
 } from "@/lib/promo";
-import { findPromoDiscount, parsePromoCodes } from "@/lib/promo-codes";
+import { DEFAULT_PROMO_CODES, findPromoDiscount, parsePromoCodes } from "@/lib/promo-codes";
 
 describe("promo breakdown", () => {
   it("applies the percent discount", () => {
@@ -40,9 +40,10 @@ describe("promo description round trip", () => {
 
 describe("promo codes config", () => {
   it("parses valid entries and skips invalid ones", () => {
-    expect(parsePromoCodes("save10:10, VIP20:20,bad,ZERO:0,FULL:100,x y:5")).toEqual({
+    expect(parsePromoCodes("save10:10, VIP20:20,bad,ZERO:0,FULL:100,TOO:101,x y:5")).toEqual({
       SAVE10: 10,
       VIP20: 20,
+      FULL: 100,
     });
   });
 
@@ -50,5 +51,20 @@ describe("promo codes config", () => {
     expect(findPromoDiscount(" save10 ", "SAVE10:10")).toBe(10);
     expect(findPromoDiscount("NOPE", "SAVE10:10")).toBeNull();
     expect(findPromoDiscount("SAVE10", undefined)).toBeNull();
+  });
+
+  it("has built-in PROMO1 ... PROMO100 codes", () => {
+    expect(Object.keys(DEFAULT_PROMO_CODES)).toHaveLength(100);
+    expect(findPromoDiscount("PROMO1", undefined)).toBe(1);
+    expect(findPromoDiscount("promo3", undefined)).toBe(3);
+    expect(findPromoDiscount("PROMO5", undefined)).toBe(5);
+    expect(findPromoDiscount("PROMO50", undefined)).toBe(50);
+    expect(findPromoDiscount("PROMO100", undefined)).toBe(100);
+    expect(findPromoDiscount("PROMO0", undefined)).toBeNull();
+    expect(findPromoDiscount("PROMO101", undefined)).toBeNull();
+  });
+
+  it("lets PROMO_CODES override a built-in code", () => {
+    expect(findPromoDiscount("PROMO5", "PROMO5:50")).toBe(50);
   });
 });

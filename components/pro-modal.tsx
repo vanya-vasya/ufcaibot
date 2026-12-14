@@ -39,6 +39,11 @@ import {
   ListboxOptions,
 } from "@headlessui/react";
 
+interface PromoSelection {
+  code: string;
+  discountPercent: number;
+}
+
 const formSchema = z.object({
   tokens: z
     .number()
@@ -60,10 +65,7 @@ export const ProModal = () => {
   /** Text being typed in the amount field; null means the field mirrors the token count. */
   const [amountDraft, setAmountDraft] = useState<string | null>(null);
   const [promoInput, setPromoInput] = useState("");
-  const [appliedPromoCode, setAppliedPromoCode] = useState<{
-    code: string;
-    discountPercent: number;
-  } | null>(null);
+  const [appliedPromoCode, setAppliedPromoCode] = useState<PromoSelection | null>(null);
   const [promoError, setPromoError] = useState("");
   const [promoLoading, setPromoLoading] = useState(false);
 
@@ -82,9 +84,9 @@ export const ProModal = () => {
     },
   });
 
-  const applyPromo = async (): Promise<boolean> => {
+  const applyPromo = async (): Promise<PromoSelection | null> => {
     const code = promoInput.trim();
-    if (!code) return false;
+    if (!code) return null;
     setPromoLoading(true);
     setPromoError("");
     try {
@@ -97,16 +99,14 @@ export const ProModal = () => {
       if (!response.ok || !data.valid) {
         setAppliedPromoCode(null);
         setPromoError(data.error || "Invalid promo code");
-        return false;
+        return null;
       }
-      setAppliedPromoCode({
-        code: data.code,
-        discountPercent: data.discountPercent,
-      });
-      return true;
+      const promo = { code: data.code, discountPercent: data.discountPercent };
+      setAppliedPromoCode(promo);
+      return promo;
     } catch (error) {
       setPromoError("Could not check the promo code. Please try again.");
-      return false;
+      return null;
     } finally {
       setPromoLoading(false);
     }
@@ -122,13 +122,43 @@ export const ProModal = () => {
     setPromoError("");
   };
 
+  const redeemFreeOrder = async (promo: PromoSelection) => {
+    const response = await fetch("/api/promo/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        promocode: promo.code,
+        tokens: watch("tokens"),
+        currency: watch("currency"),
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      toast.error(data.error || "Could not apply the promo code");
+      return;
+    }
+    proModal.onClose();
+    router.refresh();
+    toast.success("Tokens added successfully!");
+  };
+
   const onSubmit = async () => {
     try {
       setLoading(true);
-      if (promoInput.trim() && !appliedPromoCode) {
-        const isPromoValid = await applyPromo();
-        if (!isPromoValid) return;
+      const hasPromoInput = promoInput.trim() !== "";
+      const promo = appliedPromoCode ?? (hasPromoInput ? await applyPromo() : null);
+      if (hasPromoInput && !promo) return;
+
+      const tokenCount = normalizeTokens(watch("tokens"));
+      const isFreeOrder =
+        promo !== null &&
+        tokenCount > 0 &&
+        Math.round(getPromoBreakdown(baseAmount, promo.discountPercent).paidAmount * 100) <= 0;
+      if (promo && isFreeOrder) {
+        await redeemFreeOrder(promo);
+        return;
       }
+
       setShowPaymentWidget(true);
     } catch (error) {
       toast.error("Something went wrong");

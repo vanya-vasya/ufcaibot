@@ -76,6 +76,9 @@ describe("Buy More modal", () => {
     beforeEach(() => {
       global.fetch = jest.fn(async (_url: unknown, init?: { body?: string }) => {
         const code = JSON.parse(init?.body ?? "{}").code;
+        if (code === "PROMO100") {
+          return { ok: true, json: async () => ({ valid: true, code, discountPercent: 100 }) };
+        }
         return code === "SAVE10"
           ? { ok: true, json: async () => ({ valid: true, code, discountPercent: 10 }) }
           : { ok: false, json: async () => ({ valid: false, error: "Invalid promo code" }) };
@@ -123,6 +126,25 @@ describe("Buy More modal", () => {
       fireEvent.click(screen.getByRole("button", { name: /buy tokens/i }));
 
       await screen.findByRole("alert");
+      expect(screen.queryByTestId("widget")).toBeNull();
+    });
+
+    it("redeems a 100% promo directly instead of opening the payment step", async () => {
+      const fetchMock = global.fetch as jest.Mock;
+      render(<ProModal />);
+      fireEvent.change(tokensInput(), { target: { value: "50" } });
+      fireEvent.change(promoInput(), { target: { value: "PROMO100" } });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: /buy tokens/i }));
+
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith(
+          "/api/promo/redeem",
+          expect.objectContaining({
+            body: JSON.stringify({ promocode: "PROMO100", tokens: 50, currency: "GBP" }),
+          }),
+        ),
+      );
       expect(screen.queryByTestId("widget")).toBeNull();
     });
 

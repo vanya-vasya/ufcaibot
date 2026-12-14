@@ -65,6 +65,28 @@ describe("/api/payment/networx with promo code", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).checkout.order.amount).toBe(900);
   });
 
+  it("works with the built-in PROMO codes", async () => {
+    await post({
+      currency: "GBP",
+      orderId: "o1",
+      description: "ufcaibot Tokens Purchase (50 Tokens)",
+      tokens: 50,
+      promocode: "PROMO50",
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).checkout.order.amount).toBe(500);
+  });
+
+  it("refuses to create a payment for a fully discounted order", async () => {
+    const response = await post({
+      currency: "GBP",
+      orderId: "o1",
+      tokens: 50,
+      promocode: "PROMO100",
+    });
+    expect(response.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("rejects an unknown promo code", async () => {
     const response = await post({
       amount: 10,

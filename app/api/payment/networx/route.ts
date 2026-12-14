@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { currencies, type Currency } from '@/constants/index';
-import { findPromoDiscount } from '@/lib/promo-codes';
-import { formatPromoDescription, getPromoBreakdown } from '@/lib/promo';
-import { normalizeTokens, tokensToAmount } from '@/lib/token-pricing';
+import { formatPromoDescription } from '@/lib/promo';
+import { priceOrderWithPromo } from '@/lib/promo-order';
 
 function createSignature(data: Record<string, any>, secretKey: string): string {
   const sortedParams = Object.keys(data)
@@ -32,28 +30,19 @@ export async function POST(request: NextRequest) {
     // With a promo code the server prices the order itself, so the discount
     // cannot be forged from the client.
     if (promocode) {
-      const discountPercent = findPromoDiscount(String(promocode));
-      const tokenCount = normalizeTokens(Number(tokens));
-      if (discountPercent === null) {
-        return NextResponse.json({ error: 'Invalid promo code' }, { status: 400 });
+      const priced = priceOrderWithPromo(String(promocode), tokens, currency);
+      if (!priced.ok) {
+        return NextResponse.json({ error: priced.error }, { status: 400 });
       }
-      if (tokenCount <= 0 || !currencies.includes(currency as Currency)) {
+      if (priced.order.paidAmount <= 0) {
         return NextResponse.json(
-          { error: 'Tokens and a supported currency are required' },
+          { error: 'Order is fully covered by the promo code; redeem it instead of paying' },
           { status: 400 }
         );
       }
-      const { discountAmount, paidAmount } = getPromoBreakdown(
-        tokensToAmount(tokenCount, currency as Currency),
-        discountPercent
-      );
-      amount = Math.round(paidAmount * 100) / 100;
+      amount = priced.order.paidAmount;
       description = `${description || 'Payment for order'}${formatPromoDescription(
-        {
-          code: String(promocode).trim().toUpperCase(),
-          discountPercent,
-          discountAmount,
-        },
+        priced.order.promo,
         currency
       )}`;
     }
