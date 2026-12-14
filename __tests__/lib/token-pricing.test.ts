@@ -18,6 +18,28 @@ describe("token pricing", () => {
     expect(tokensToAmount(100, "USD")).toBeCloseTo((100 * 0.2 * 1.133616) / 0.84);
   });
 
+  it("uses fixed EUR prices for the standard packs", () => {
+    const fixed: Record<number, number> = {
+      25: 5.93, 30: 7.13, 35: 8.3, 50: 11.9, 55: 13.07,
+      65: 15.52, 75: 17.89, 110: 26.21, 190: 45.19,
+    };
+    Object.entries(fixed).forEach(([tokens, price]) => {
+      expect(tokensToAmount(Number(tokens), "EUR")).toBe(price);
+      expect(amountToTokens(price, "EUR")).toBe(Number(tokens));
+    });
+  });
+
+  it("keeps the linear EUR rate for other token counts and other currencies", () => {
+    expect(tokensToAmount(40, "EUR")).toBeCloseTo((40 * 0.2) / 0.84);
+    expect(tokensToAmount(50, "GBP")).toBeCloseTo(10);
+  });
+
+  it("converts a typed EUR amount around a fixed price to whole tokens", () => {
+    expect(amountToTokens(5.92, "EUR")).toBe(24);
+    expect(amountToTokens(5.95, "EUR")).toBe(25);
+    expect(amountToTokens(11.89, "EUR")).toBe(49);
+  });
+
   it("round-trips tokens -> amount -> tokens for every currency", () => {
     currencies.forEach((currency) => {
       [1, 3, 7, 25, 100, 999, 12345].forEach((tokens) => {
