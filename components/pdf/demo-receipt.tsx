@@ -165,6 +165,8 @@ const DemoReceipt = ({
   description,
   amount,
   currency,
+  promocode,
+  discountPercent = 0,
 }: {
   receiptId?: string;
   email: string;
@@ -173,6 +175,8 @@ const DemoReceipt = ({
   description: string;
   amount: number;
   currency: string;
+  promocode?: string;
+  discountPercent?: number;
 }) => (
   <Document>
     <Page size="A4" style={styles.page}>
@@ -220,6 +224,12 @@ const DemoReceipt = ({
               {(amount / 100).toFixed(2)} {currency}
             </Text>
           </View>
+          {promocode && discountPercent > 0 && (
+            <View style={styles.itemRow}>
+              <Text style={styles.itemText}>Promo code {promocode} applied</Text>
+              <Text style={styles.itemText}>-{discountPercent}%</Text>
+            </View>
+          )}
           <View style={styles.itemRow}>
             <Text style={[styles.itemText, { fontWeight: "bold" }]}>
               Amount paid

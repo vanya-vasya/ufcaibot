@@ -37,6 +37,8 @@ const DEFAULT_PAYMENT = {
   amount: "20.00",
   currency: "GBP" as Currency,
   tokens: "100",
+  promocode: "",
+  discount: "0",
   status: "successful" as PaymentStatus,
 };
 
@@ -57,6 +59,8 @@ interface PaymentRow {
   amount: string;
   currency: Currency;
   tokens: string;
+  promocode: string;
+  discount: string;
   status: PaymentStatus;
 }
 
@@ -219,6 +223,12 @@ const LabeledInput = ({ label, children }: LabeledInputProps) => (
   </label>
 );
 
+const parseDiscount = (value: string): number => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.min(Math.max(parsed, 0), 100);
+};
+
 const getTotalPages = (count: number): number =>
   Math.max(1, Math.ceil(count / PAGE_SIZE));
 
@@ -343,6 +353,8 @@ const AdminDashboardPage = () => {
         amount: DEFAULT_PAYMENT.amount,
         currency: DEFAULT_PAYMENT.currency,
         tokens: DEFAULT_PAYMENT.tokens,
+        promocode: DEFAULT_PAYMENT.promocode,
+        discount: DEFAULT_PAYMENT.discount,
         status: DEFAULT_PAYMENT.status,
       })),
     );
@@ -385,6 +397,8 @@ const AdminDashboardPage = () => {
           description={`ufcaibot Tokens Purchase (${row.tokens} Tokens)`}
           amount={(Number(row.amount) || 0) * 100}
           currency={row.currency}
+          promocode={row.promocode.trim()}
+          discountPercent={parseDiscount(row.discount)}
         />,
       ).toBlob();
       const url = URL.createObjectURL(blob);
@@ -610,6 +624,8 @@ const AdminDashboardPage = () => {
                     <th className={headerCellClassName}>Amount</th>
                     <th className={headerCellClassName}>Currency</th>
                     <th className={headerCellClassName}>Tokens</th>
+                    <th className={headerCellClassName}>Promocode</th>
+                    <th className={headerCellClassName}>Discount applied</th>
                     <th className={headerCellClassName}>Status</th>
                   </tr>
                 </thead>
@@ -691,6 +707,44 @@ const AdminDashboardPage = () => {
                             }
                             className={cellInputClassName}
                           />
+                        </td>
+                        <td className="px-4 py-2">
+                          <input
+                            type="text"
+                            aria-label={`Promocode for payment ${row.id}`}
+                            value={row.promocode}
+                            onChange={(event) =>
+                              handleUpdateRow(
+                                globalIndex,
+                                "promocode",
+                                event.target.value,
+                              )
+                            }
+                            className={cellInputClassName}
+                          />
+                        </td>
+                        <td className="px-4 py-2">
+                          <div className="relative">
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step="any"
+                              aria-label={`Discount applied (%) for payment ${row.id}`}
+                              value={row.discount}
+                              onChange={(event) =>
+                                handleUpdateRow(
+                                  globalIndex,
+                                  "discount",
+                                  event.target.value,
+                                )
+                              }
+                              className={cn(cellInputClassName, "pr-7")}
+                            />
+                            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-sm text-white/50">
+                              %
+                            </span>
+                          </div>
                         </td>
                         <td className="px-4 py-2">
                           <div className="relative">
