@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProModal } from "@/components/pro-modal";
 
 jest.mock("@/hooks/use-pro-modal", () => ({
@@ -9,7 +9,11 @@ jest.mock("@clerk/nextjs", () => ({
   useAuth: () => ({ userId: "user_1" }),
   useUser: () => ({ user: { emailAddresses: [{ emailAddress: "a@b.co" }] } }),
 }));
-jest.mock("@/components/networx-payment-widget", () => ({ NetworkPaymentWidget: () => null }));
+jest.mock("@/components/networx-payment-widget", () => ({
+  NetworkPaymentWidget: ({ amount, promocode }: { amount: number; promocode?: string }) => (
+    <div data-testid="widget">{`${amount.toFixed(2)}|${promocode ?? ""}`}</div>
+  ),
+}));
 jest.mock("react-hot-toast", () => ({ toast: Object.assign(jest.fn(), { error: jest.fn(), success: jest.fn() }) }));
 
 beforeAll(() => {
@@ -64,5 +68,73 @@ describe("Buy More modal", () => {
     fireEvent.change(tokensInput(), { target: { value: "40" } });
     fireEvent.change(amountInput(), { target: { value: "" } });
     expect(tokensInput().value).toBe("0");
+  });
+
+  describe("promo code", () => {
+    const promoInput = () => screen.getByLabelText("Promo code") as HTMLInputElement;
+
+    beforeEach(() => {
+      global.fetch = jest.fn(async (_url: unknown, init?: { body?: string }) => {
+        const code = JSON.parse(init?.body ?? "{}").code;
+        return code === "SAVE10"
+          ? { ok: true, json: async () => ({ valid: true, code, discountPercent: 10 }) }
+          : { ok: false, json: async () => ({ valid: false, error: "Invalid promo code" }) };
+      }) as unknown as typeof fetch;
+    });
+
+    it("applies a valid code and shows the discounted total", async () => {
+      render(<ProModal />);
+      fireEvent.change(tokensInput(), { target: { value: "50" } });
+      fireEvent.change(promoInput(), { target: { value: "save10" } });
+      fireEvent.click(screen.getByLabelText("Apply promo code"));
+
+      const summary = await screen.findByLabelText("Promo summary");
+      expect(summary.textContent).toContain("Promo SAVE10 (-10%)");
+      expect(summary.textContent).toContain("-1.00 GBP");
+      expect(summary.textContent).toContain("9.00 GBP");
+    });
+
+    it("shows an error for an invalid code", async () => {
+      render(<ProModal />);
+      fireEvent.change(promoInput(), { target: { value: "nope" } });
+      fireEvent.click(screen.getByLabelText("Apply promo code"));
+
+      expect((await screen.findByRole("alert")).textContent).toBe("Invalid promo code");
+      expect(screen.queryByLabelText("Promo summary")).toBeNull();
+    });
+
+    it("passes the discounted amount and the code to the payment step on Buy Tokens", async () => {
+      render(<ProModal />);
+      fireEvent.change(tokensInput(), { target: { value: "50" } });
+      fireEvent.change(promoInput(), { target: { value: "SAVE10" } });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: /buy tokens/i }));
+
+      await waitFor(() =>
+        expect(screen.getByTestId("widget").textContent).toBe("9.00|SAVE10"),
+      );
+    });
+
+    it("does not go to payment when the typed code is invalid", async () => {
+      render(<ProModal />);
+      fireEvent.change(tokensInput(), { target: { value: "50" } });
+      fireEvent.change(promoInput(), { target: { value: "FAKE" } });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: /buy tokens/i }));
+
+      await screen.findByRole("alert");
+      expect(screen.queryByTestId("widget")).toBeNull();
+    });
+
+    it("charges the full price without a promo code", async () => {
+      render(<ProModal />);
+      fireEvent.change(tokensInput(), { target: { value: "50" } });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: /buy tokens/i }));
+
+      await waitFor(() =>
+        expect(screen.getByTestId("widget").textContent).toBe("10.00|"),
+      );
+    });
   });
 });

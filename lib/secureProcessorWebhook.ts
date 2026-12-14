@@ -2,6 +2,7 @@ import { transporter } from "@/config/nodemailer";
 import { findUserForPayment } from "@/lib/payments";
 import prismadb from "@/lib/prismadb";
 import { generatePdfReceipt } from "@/lib/receiptGeneration";
+import { splitPromoDescription } from "@/lib/promo";
 import { PUBLIC_KEY } from "@/constants/index";
 import { createPublicKey, verify } from "crypto";
 import { headers } from "next/headers";
@@ -114,6 +115,9 @@ const sendReceiptEmail = async (
   }
 
   const receiptId = transaction.uid.split("-").pop() ?? transaction.uid;
+  const { description, promo } = splitPromoDescription(
+    String(transaction.description ?? "")
+  );
 
   const pdfBuffer = await generatePdfReceipt(
     receiptId,
@@ -124,9 +128,10 @@ const sendReceiptEmail = async (
       year: "numeric",
     }),
     tokens,
-    transaction.description,
+    description,
     transaction.amount,
-    transaction.currency
+    transaction.currency,
+    promo
   );
 
   await transporter.sendMail({

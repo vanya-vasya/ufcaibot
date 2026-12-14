@@ -1,4 +1,5 @@
 import React from "react";
+import type { AppliedPromo } from "@/lib/promo";
 import {
   Document,
   Page,
@@ -156,6 +157,7 @@ const Receipt = ({
   description,
   amount,
   currency,
+  promo,
 }: {
   receiptId?: string;
   email: string;
@@ -164,7 +166,12 @@ const Receipt = ({
   description: string;
   amount: number;
   currency: string;
-}) => (
+  promo?: AppliedPromo | null;
+}) => {
+  const paidLabel = `${(amount / 100).toFixed(2)} ${currency}`;
+  const subtotalLabel = `${(amount / 100 + (promo?.discountAmount ?? 0)).toFixed(2)} ${currency}`;
+
+  return (
   <Document>
     <Page size="A4" style={styles.page}>
       <View>
@@ -188,9 +195,7 @@ const Receipt = ({
         <View style={styles.infoRow}>
           <View style={styles.infoBlock}>
             <Text style={styles.label}>Amount paid</Text>
-            <Text style={styles.value}>
-              {(amount / 100).toFixed(2)} {currency}
-            </Text>
+            <Text style={styles.value}>{paidLabel}</Text>
           </View>
           <View style={styles.infoBlock}>
             <Text style={styles.label}>Date paid</Text>
@@ -207,16 +212,24 @@ const Receipt = ({
         <View style={styles.block}>
           <View style={styles.itemRowFirst}>
             <Text style={styles.itemText}>{description}</Text>
-            <Text style={styles.itemText}>
-              {(amount / 100).toFixed(2)} {currency}
-            </Text>
+            <Text style={styles.itemText}>{subtotalLabel}</Text>
           </View>
+          {promo && (
+            <View style={styles.itemRow}>
+              <Text style={styles.itemText}>
+                Promo code {promo.code} applied (-{promo.discountPercent}%)
+              </Text>
+              <Text style={styles.itemText}>
+                -{promo.discountAmount.toFixed(2)} {currency}
+              </Text>
+            </View>
+          )}
           <View style={styles.itemRow}>
             <Text style={[styles.itemText, { fontWeight: "bold" }]}>
               Amount paid
             </Text>
             <Text style={[styles.itemText, { fontWeight: "bold" }]}>
-              {(amount / 100).toFixed(2)} {currency}
+              {paidLabel}
             </Text>
           </View>
         </View>
@@ -252,6 +265,7 @@ const Receipt = ({
       </Text>
     </Page>
   </Document>
-);
+  );
+};
 
 export default Receipt;

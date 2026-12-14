@@ -2,6 +2,7 @@
 
 import { renderToBuffer } from "@react-pdf/renderer";
 import Receipt from "@/components/pdf/receipt";
+import type { AppliedPromo } from "@/lib/promo";
 
 export async function generatePdfReceipt(
   receiptId: string,
@@ -10,7 +11,8 @@ export async function generatePdfReceipt(
   tokens: number,
   description: string,
   amount: number,
-  currency: string
+  currency: string,
+  promo?: AppliedPromo | null
 ): Promise<Buffer> {
   const pdfBuffer = await renderToBuffer(
     <Receipt
@@ -21,6 +23,7 @@ export async function generatePdfReceipt(
       description={description}
       amount={amount}
       currency={currency}
+      promo={promo}
     />
   );
   return pdfBuffer;

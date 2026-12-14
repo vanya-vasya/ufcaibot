@@ -21,6 +21,7 @@ import {
   sanitizeAmountInput,
   tokensToAmount,
 } from "@/lib/token-pricing";
+import { getPromoBreakdown, type AppliedPromo } from "@/lib/promo";
 import { useRouter } from "next/navigation";
 import { currencies, currenciesRate, Currency } from "@/constants/index";
 import Image from "next/image";
@@ -58,6 +59,13 @@ export const ProModal = () => {
   const [showPaymentWidget, setShowPaymentWidget] = useState(false);
   /** Text being typed in the amount field; null means the field mirrors the token count. */
   const [amountDraft, setAmountDraft] = useState<string | null>(null);
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromoCode, setAppliedPromoCode] = useState<{
+    code: string;
+    discountPercent: number;
+  } | null>(null);
+  const [promoError, setPromoError] = useState("");
+  const [promoLoading, setPromoLoading] = useState(false);
 
   const {
     register,
@@ -74,9 +82,53 @@ export const ProModal = () => {
     },
   });
 
+  const applyPromo = async (): Promise<boolean> => {
+    const code = promoInput.trim();
+    if (!code) return false;
+    setPromoLoading(true);
+    setPromoError("");
+    try {
+      const response = await fetch("/api/promo/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.valid) {
+        setAppliedPromoCode(null);
+        setPromoError(data.error || "Invalid promo code");
+        return false;
+      }
+      setAppliedPromoCode({
+        code: data.code,
+        discountPercent: data.discountPercent,
+      });
+      return true;
+    } catch (error) {
+      setPromoError("Could not check the promo code. Please try again.");
+      return false;
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
+  const handleApplyPromoClick = () => {
+    applyPromo();
+  };
+
+  const handlePromoInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setPromoInput(event.target.value.toUpperCase());
+    setAppliedPromoCode(null);
+    setPromoError("");
+  };
+
   const onSubmit = async () => {
     try {
       setLoading(true);
+      if (promoInput.trim() && !appliedPromoCode) {
+        const isPromoValid = await applyPromo();
+        if (!isPromoValid) return;
+      }
       setShowPaymentWidget(true);
     } catch (error) {
       toast.error("Something went wrong");
@@ -114,6 +166,16 @@ export const ProModal = () => {
   };
 
   const handleAmountBlur = () => setAmountDraft(null);
+
+  const baseAmount = calculatePrice(normalizeTokens(watch("tokens")));
+  const { discountAmount, paidAmount } = getPromoBreakdown(
+    baseAmount,
+    appliedPromoCode?.discountPercent ?? 0,
+  );
+  const finalAmount = Math.round(paidAmount * 100) / 100;
+  const appliedPromo: AppliedPromo | null = appliedPromoCode
+    ? { ...appliedPromoCode, discountAmount }
+    : null;
 
   const amountDisplay =
     amountDraft ?? calculatePrice(normalizeTokens(watch("tokens"))).toFixed(2);
@@ -172,14 +234,17 @@ export const ProModal = () => {
                   const curr = watch("currency");
                   const symbol =
                     curr === "GBP" ? "£" : curr === "EUR" ? "€" : curr === "USD" ? "$" : "";
-                  return `${symbol}${calculatePrice(watch("tokens")).toFixed(2)}`;
+                  return `${symbol}${finalAmount.toFixed(2)}`;
                 })()}
+                {appliedPromo && ` (promo ${appliedPromo.code} -${appliedPromo.discountPercent}%)`}
               </div>
             </div>
 
             <NetworkPaymentWidget
-              amount={calculatePrice(watch("tokens"))}
+              amount={finalAmount}
               currency={watch("currency")}
+              promocode={appliedPromo?.code}
+              tokens={watch("tokens")}
               orderId={`gen_${userId}_${Date.now()}`}
               description={`ufcaibot Tokens Purchase (${watch("tokens")} Tokens)`}
               customerEmail={user?.emailAddresses[0].emailAddress || ""}
@@ -259,6 +324,62 @@ export const ProModal = () => {
               </div>
               {errors.tokens && (
                 <p className="text-red-600 text-sm pt-1">{errors.tokens.message}</p>
+              )}
+            </div>
+
+            <div className="mt-4">
+              <Label htmlFor="promocode" className="text-gray-900 mb-2 block font-medium">
+                Promo code
+              </Label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  id="promocode"
+                  aria-label="Promo code"
+                  autoComplete="off"
+                  maxLength={32}
+                  placeholder="Enter promo code"
+                  disabled={loading}
+                  value={promoInput}
+                  onChange={handlePromoInputChange}
+                  className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg text-base transition-all duration-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-1 focus:border-black hover:border-gray-500"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label="Apply promo code"
+                  disabled={loading || promoLoading || !promoInput.trim()}
+                  onClick={handleApplyPromoClick}
+                  className="h-[42px] border-2 border-gray-300 text-gray-900 hover:bg-gray-100"
+                >
+                  Apply
+                </Button>
+              </div>
+              {promoError && (
+                <p role="alert" className="text-red-600 text-sm pt-1">
+                  {promoError}
+                </p>
+              )}
+              {appliedPromo && (
+                <div
+                  aria-label="Promo summary"
+                  className="mt-2 space-y-1 text-sm text-gray-900"
+                >
+                  <div className="flex justify-between">
+                    <span>
+                      Promo {appliedPromo.code} (-{appliedPromo.discountPercent}%)
+                    </span>
+                    <span>
+                      -{discountAmount.toFixed(2)} {watch("currency")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-bold">
+                    <span>Total</span>
+                    <span>
+                      {finalAmount.toFixed(2)} {watch("currency")}
+                    </span>
+                  </div>
+                </div>
               )}
             </div>
 

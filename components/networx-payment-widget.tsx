@@ -14,6 +14,8 @@ interface NetworkPaymentWidgetProps {
   orderId: string;
   description?: string;
   customerEmail?: string;
+  promocode?: string;
+  tokens?: number;
   onSuccess?: (transactionData: any) => void;
   onError?: (error: any) => void;
   onCancel?: () => void;
@@ -35,6 +37,8 @@ export const NetworkPaymentWidget: React.FC<NetworkPaymentWidgetProps> = ({
   orderId,
   description,
   customerEmail,
+  promocode,
+  tokens,
   onSuccess,
   onError,
   onCancel,
@@ -56,7 +60,7 @@ export const NetworkPaymentWidget: React.FC<NetworkPaymentWidgetProps> = ({
       const response = await fetch('/api/payment/networx', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount, currency, orderId, description, customerEmail: email }),
+        body: JSON.stringify({ amount, currency, orderId, description, customerEmail: email, promocode, tokens }),
       });
 
       const data: PaymentResponse = await response.json();
