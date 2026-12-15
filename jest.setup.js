@@ -65,9 +65,6 @@ jest.mock('framer-motion', () => ({
   AnimatePresence: ({ children }) => children,
 }))
 
-// Mock environment variables
-process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL = 'https://test.n8n.cloud/webhook/test-id'
-
 // Setup fetch mock
 global.fetch = jest.fn()
 

@@ -1,7 +1,7 @@
 /**
  * Utilities to extract chart data from AI-generated analysis text blocks.
  *
- * The N8N webhook often returns numbers written as words
+ * The LLM often returns numbers written as words
  * ("seventy percent", "sixty-two to sixty-eight percent") instead of digits.
  * We normalise the text through several stages before extracting percentages.
  */
@@ -54,7 +54,7 @@ const wordPercentToSymbol = (text: string): string =>
 
 /**
  * Collapse percentage ranges into their midpoint.
- * Handles all common formats from N8N output:
+ * Handles all common formats from LLM output:
  *   "58% to 62.5%"  →  "60%"
  *   "58 to 62%"     →  "60%"
  *   "52%–56%"       →  "54%"   (en-dash)
