@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 
-const DEFAULT_MODEL = "gpt-5-mini";
+const DEFAULT_MODEL = "gpt-6.1-terra";
 
 let client: OpenAI | null = null;
 

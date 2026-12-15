@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from "react";
+import { toast } from "react-hot-toast";
 import { AnimatedIntro } from "@/components/dashboard/AnimatedIntro";
 import { EventSelector } from "@/components/dashboard/EventSelector";
 import { FightSelector } from "@/components/dashboard/FightSelector";
@@ -16,6 +17,9 @@ import {
   type AnalysisProductId,
   type AnalysisSection,
 } from "@/lib/analysis/products";
+
+const ANALYSIS_ERROR_MESSAGE =
+  "Analysis is temporarily unavailable. No tokens were charged, please try again later.";
 
 const NOT_CHARGED_NOTICE =
   "We could not find enough data for this matchup, so no tokens were charged.";
@@ -150,6 +154,7 @@ export default function HomePage() {
         }
       } catch (error) {
         console.error("[Dashboard] Failed to run analysis:", error);
+        toast.error(ANALYSIS_ERROR_MESSAGE);
       } finally {
         setActiveProduct(null);
       }

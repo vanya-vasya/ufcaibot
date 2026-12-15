@@ -74,7 +74,7 @@ The dashboard no longer calls n8n. `POST /api/analyze` runs the analysis in-app 
 
 | Variable | Used for |
 |---|---|
-| `OPENAI_API_KEY` | Report generation (`OPENAI_MODEL` optionally overrides the default `gpt-5-mini`) |
+| `OPENAI_API_KEY` | Report generation (`OPENAI_MODEL` optionally overrides the default `gpt-6.1-terra`) |
 | `ODDS_API_KEY` | the-odds-api.com bookmaker lines (cached 1 hour) |
 | `NEWS_API_KEY` | newsapi.org coverage of both fighters (cached 6 hours) |
 | `DATABASE_URL` / `DIRECT_URL` | Neon Postgres holding users, credits and the fight history tables |
